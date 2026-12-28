@@ -870,6 +870,8 @@ function SidebarContent({
         // interaction boundary.
         viewportTabIndex={-1}
         render={<TooltipScrollDismissArea />}
+        // Clicking blank space focuses the viewport, and the next key press would outline the whole list.
+        focusRing={false}
         className="h-auto min-h-0 flex-1 [&>[data-slot=scroll-area-viewport]]:[--fade-size:0.75rem]"
       >
         {/* overflow-x-clip: touch hit areas (Button's 44px ::after) at the right edge must not give the list a sideways scroll. */}
