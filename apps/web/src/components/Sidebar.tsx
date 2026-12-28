@@ -4519,6 +4519,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               key="settled-shelf-header"
                               marker="settled-header"
                               className={cn(
+                                // Space around the divider is padding, not margin: drag math measures row heights.
+                                // The line cancels the list's inset to span the whole sidebar.
+                                "h-12 pt-4 before:pointer-events-none before:absolute before:inset-x-[calc(-1*var(--sidebar-content-inset)-var(--spacing)*0.5)] before:top-2 before:border-t before:border-(--sidebar-edge)",
                                 workingThreads.length + snoozedThreads.length === 0 && "mt-auto",
                               )}
                               label={gt({ context: "sidebar section" })`Settled`}

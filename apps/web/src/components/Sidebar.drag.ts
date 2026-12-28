@@ -170,7 +170,19 @@ export function createSidebarCollisionDetection(
         }
       }
     }
-    nearest ??= closestCenter(args)[0]?.id;
+    if (nearest === undefined) {
+      // The top third of the Settled header is space around its divider. Moving its center down by
+      // that space keeps the halfway point to the row above where it is without a divider.
+      const header = rects.get(settledId);
+      const droppableRects = header
+        ? new Map(rects).set(settledId, {
+            ...header,
+            top: header.top + (header.height * 2) / 3,
+            height: (header.height * 2) / 3,
+          })
+        : rects;
+      nearest = closestCenter({ ...args, droppableRects })[0]?.id;
+    }
     if (nearest === undefined) return [];
     if (nearest === active.id || valid(String(nearest))) return [{ id: nearest }];
     // In a short list the card stops at the list's end with its middle still nearer to the shelf
@@ -232,7 +244,8 @@ export function createSidebarSortingStrategy(input: {
       if (item.kind === "marker") {
         if (isShelfHeader(item)) {
           const height = rects[index]?.height;
-          if (height) headerScale ??= height / 32;
+          // The Settled header is taller: it carries the divider above it.
+          if (height) headerScale ??= height / (item.marker === "settled-header" ? 48 : 32);
         }
         continue;
       }

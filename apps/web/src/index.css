@@ -1799,10 +1799,11 @@ html[data-theme-id] [data-app-sidebar] {
   --sidebar-row-selected: var(--app-theme-sidebar-row-selected);
   --sidebar-border: var(--app-theme-sidebar-border);
   --sidebar-stage-fade: var(--app-theme-sidebar);
-  border-color: color-mix(in srgb, var(--contrast-sidebar-foreground) 10%, transparent);
+  --sidebar-edge: color-mix(in srgb, var(--contrast-sidebar-foreground) 10%, transparent);
+  border-color: var(--sidebar-edge);
 
   @variant dark {
-    border-color: color-mix(in srgb, var(--contrast-sidebar-foreground) 8%, transparent);
+    --sidebar-edge: color-mix(in srgb, var(--contrast-sidebar-foreground) 8%, transparent);
   }
 }
 
@@ -1810,13 +1811,15 @@ html[data-theme-id] [data-app-sidebar] {
    keeps that color while hovered. Do not neutralize this branded edge. */
 html[data-theme-id="t3-chat"] [data-app-sidebar] {
   @variant dark {
-    border-color: var(--contrast-sidebar-border);
+    --sidebar-edge: var(--contrast-sidebar-border);
   }
 }
 
 /* Recompute contrast wherever a subtree owns its own semantic color palette. */
 :root,
 [data-app-sidebar] {
+  /* The sidebar's outer edge; dividers inside it reuse this to match. */
+  --sidebar-edge: var(--contrast-border);
   --contrast-toolbar-foreground: color-mix(
     in oklab,
     color-mix(
