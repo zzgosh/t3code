@@ -916,7 +916,8 @@ type SidebarThreadRowProps = {
   // "folder" is a one-line row inside a boring sidebar project folder;
   // "folder-multiline" adds the card's top and bottom line items under it.
   // "outline" is a row under a thread group.
-  variant: "card" | "slim" | "folder" | "folder-multiline" | "outline";
+  /** `compact` is a folder row without the folder's indent: a title and its time or status. */
+  variant: "card" | "slim" | "compact" | "folder" | "folder-multiline" | "outline";
   /** Outline rows: the last row ends the group's connector line. */
   lastInGroup?: boolean | undefined;
   /** The heading of this row's group is being dragged, and the row moves with it. */
@@ -1945,7 +1946,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   if (variant !== "card") {
     const outline = variant === "outline";
     const multiline = variant === "folder-multiline" || outline;
-    const inFolder = variant === "folder" || multiline;
+    const compact = variant === "compact";
+    const inFolder = variant === "folder" || compact || multiline;
     // content-visibility clips a box's contents to that box, and an outline row's connector crosses
     // the 1px gap above the row. So an outline row skips its surface, not the whole item. The hint
     // sizes the content box, so the surface's hint leaves out its own block padding.
@@ -2028,7 +2030,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                   ? "flex flex-col justify-center px-2.5 py-1.5"
                   : "flex h-9 items-center gap-2.5 px-2.5",
                 // Lines titles up with the folder name, past its chevron and icon.
-                outline ? "ps-3" : inFolder && "ps-9",
+                outline ? "ps-3" : inFolder && !compact && "ps-9",
               )}
               onClick={handleClick}
               onFocusCapture={prepareSnooze}
@@ -2072,10 +2074,17 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             ) : multiline ? (
               titleLineItems
             ) : null}
-            {pinIndicator}
+            {compact && pinIndicator ? (
+              // The section heading shows the pin, so the row offers Unpin only when pointed at.
+              <span className="hidden shrink-0 items-center group-focus-visible/sidebar-row:inline-flex group-any-hover/sidebar-row:inline-flex has-[:focus-visible]:inline-flex">
+                {pinIndicator}
+              </span>
+            ) : (
+              pinIndicator
+            )}
             {hostPressureIcon}
-            {multiline || !shows("terminals") ? null : terminalStatusIcon}
-            {multiline || !shows("issues") ? null : issueBadge}
+            {multiline || compact || !shows("terminals") ? null : terminalStatusIcon}
+            {multiline || compact || !shows("issues") ? null : issueBadge}
             {isRegeneratingTitle ? (
               <span role="status" className="sr-only">
                 <T>Regenerating title</T>

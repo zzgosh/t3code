@@ -125,6 +125,40 @@ function resolveHeadingStatus(
   return best;
 }
 
+/** How a heading shows the most urgent status among threads it hides. Null while it shows them. */
+function useHeadingStatus(members: readonly Thread[], collapsed: boolean) {
+  const gt = useGT();
+  const localLastVisitedAtById = useUiStateStore((state) =>
+    collapsed ? state.threadLastVisitedAtById : null,
+  );
+  const status = localLastVisitedAtById
+    ? resolveHeadingStatus(members, localLastVisitedAtById)
+    : null;
+  return status ? resolveThreadStatusPresentation(gt, { ...status, woke: false }) : null;
+}
+
+function HeadingStatusIcon({
+  status,
+}: {
+  status: NonNullable<ReturnType<typeof resolveThreadStatusPresentation>>;
+}) {
+  return (
+    <>
+      <TopStatusIcon
+        icon={status.icon}
+        className={status.icon === "waiting" ? "text-info-foreground" : status.className}
+      />
+      <span className="sr-only">{status.label}</span>
+    </>
+  );
+}
+
+/** The most urgent status among the threads a closed section hides. Draws nothing without one. */
+export function SidebarHiddenThreadsStatus(props: { threads: readonly Thread[] }) {
+  const status = useHeadingStatus(props.threads, true);
+  return status ? <HeadingStatusIcon status={status} /> : null;
+}
+
 /** The group of a heading's row id. Undefined for a thread row. */
 export const outlineGroupId = (rowId: string) => /^group:[a-z]+:(.+)$/.exec(rowId)?.[1];
 /** The section a heading's row id lists in. */
@@ -310,15 +344,7 @@ export function SidebarThreadGroup(props: {
     if (!snoozed) setPresets(resolveSnoozePresets(now, props.timestampFormat, environmentId, m));
   };
   const sharedWake = props.outline.sharedWakeAt;
-  const localLastVisitedAtById = useUiStateStore((state) =>
-    collapsed ? state.threadLastVisitedAtById : null,
-  );
-  const headingStatus = localLastVisitedAtById
-    ? resolveHeadingStatus(members, localLastVisitedAtById)
-    : null;
-  const status = headingStatus
-    ? resolveThreadStatusPresentation(gt, { ...headingStatus, woke: false })
-    : null;
+  const status = useHeadingStatus(members, collapsed);
   const pullRequestCount = threadGroupPullRequestCount(members);
   const pullRequestLabel = `${pullRequestCount}${props.outline.partial ? "+" : ""}`;
   const { listeners, node, setNodeRef, transform, transition, isDragging } = useSortable({
@@ -377,9 +403,7 @@ export function SidebarThreadGroup(props: {
       <button
         type="button"
         data-sidebar-row={id}
-        data-sidebar-parent={
-          section === "active" || section === "pinned" ? undefined : `shelf:${section}`
-        }
+        data-sidebar-parent={section === "active" ? undefined : `shelf:${section}`}
         aria-expanded={!collapsed}
         onClick={props.onToggle}
         className={cn(
@@ -433,13 +457,7 @@ export function SidebarThreadGroup(props: {
           )}
         >
           {status ? (
-            <>
-              <TopStatusIcon
-                icon={status.icon}
-                className={status.icon === "waiting" ? "text-info-foreground" : status.className}
-              />
-              <span className="sr-only">{status.label}</span>
-            </>
+            <HeadingStatusIcon status={status} />
           ) : (
             <>
               {members.length}

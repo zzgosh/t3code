@@ -264,6 +264,7 @@ import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import { blockConfirmationShortcut, isInsideKeybindingCapture } from "../shortcuts/dispatcher";
 import { Button } from "./ui/button";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
+import { CollapsibleSectionHeader } from "./ui/collapsible-section-header";
 import { SidebarContent, SidebarGroup, useSidebarMobile } from "./ui/sidebar";
 import {
   joinableGroups,
@@ -275,6 +276,7 @@ import {
   outlineGroupId,
   outlineSection,
   SidebarThreadGroup,
+  SidebarHiddenThreadsStatus,
   useSidebarOutlines,
 } from "./sidebar/SidebarThreadGroup";
 import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
@@ -314,6 +316,7 @@ import {
   sidebarFolderRowId,
 } from "./sidebar/SidebarProjectFolderHeader";
 import {
+  SIDEBAR_DIVIDER_CLASS_NAME,
   SidebarDragBoundary,
   SidebarSectionHeader,
   SidebarSectionPlaceholder,
@@ -427,6 +430,7 @@ const REVEAL_ROW_CLASS_NAME =
 const SETTLED_SHELF_EXPANDED_KEY = "t3code:sidebar:settled-expanded";
 const SNOOZED_SHELF_EXPANDED_KEY = "t3code:sidebar:snoozed-expanded";
 const WORKING_SHELF_EXPANDED_KEY = "t3code:sidebar:working-expanded";
+const PINNED_SHELF_EXPANDED_KEY = "t3code:sidebar:pinned-expanded";
 
 const inboxReturns = createInboxReturnTracker();
 const sortSettled = createMemoizedSettledThreadSorter<EnvironmentThreadShell>();
@@ -605,6 +609,11 @@ function useSidebarThreads(input: {
     false,
     Schema.Boolean,
   );
+  const [pinnedShelfExpanded, setPinnedShelfExpanded] = useLocalStorage(
+    PINNED_SHELF_EXPANDED_KEY,
+    false,
+    Schema.Boolean,
+  );
   // Shared with the old per-project sidebar, so folders keep their open state.
   const projectExpandedById = useUiStateStore((store) => store.projectExpandedById);
   const setProjectExpanded = useUiStateStore((store) => store.setProjectExpanded);
@@ -697,7 +706,8 @@ function useSidebarThreads(input: {
           };
         });
   const orderedThreads = [
-    ...pinnedThreads,
+    // Closed, Pinned still lists the open thread, as the shelves below do.
+    ...(pinnedShelfExpanded ? pinnedThreads : routeThreadOnly(pinnedThreads, routeRowThreadKey)),
     ...(projectFolders === null
       ? activeThreads
       : projectFolders.flatMap((folder) => folder.threads)),
@@ -745,6 +755,8 @@ function useSidebarThreads(input: {
     toggleSnoozedShelf: () => setSnoozedShelfExpanded((value) => !value),
     workingShelfExpanded,
     toggleWorkingShelf: () => setWorkingShelfExpanded((value) => !value),
+    pinnedShelfExpanded,
+    togglePinnedShelf: () => setPinnedShelfExpanded((value) => !value),
     projectFolders,
     toggleProjectFolder: (group: SidebarProjectSnapshot) => {
       const keys = sidebarFolderExpansionKeys(group);
@@ -760,7 +772,12 @@ function useSidebarThreads(input: {
     visibleSnoozedThreads,
     visibleWorkingThreads,
     orderedThreadKeys: orderedThreads.map(threadShellKey),
-    threadByKey: new Map(orderedThreads.map((thread) => [threadShellKey(thread), thread] as const)),
+    // A drop into closed Pinned is still ordered among the threads it hides.
+    threadByKey: new Map(
+      [...pinnedThreads, ...orderedThreads].map(
+        (thread) => [threadShellKey(thread), thread] as const,
+      ),
+    ),
     settledThreadKeys: new Set(settledThreads.map(threadShellKey)),
     snoozedThreadKeys: new Set(snoozedThreads.map(threadShellKey)),
     sectionByThreadKey,
@@ -1522,6 +1539,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     toggleSnoozedShelf,
     workingShelfExpanded,
     toggleWorkingShelf,
+    pinnedShelfExpanded,
+    togglePinnedShelf,
     projectFolders,
     toggleProjectFolder,
     toggleProjectFolderShowAll,
@@ -2520,7 +2539,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const scale = labelHeight / SIDEBAR_DRAG_LABEL_HEIGHT;
     // Match the sorting strategy's measured card height and fallback when the list has only slim rows.
     const cardGrowth =
-      activeSection === "settled" || activeSection === "snoozed"
+      activeSection === "settled" || activeSection === "snoozed" || activeSection === "pinned"
         ? (list
             ?.querySelector('[data-testid="sidebar-row-card"]')
             ?.closest("li")
@@ -2627,7 +2646,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       return [];
     }
     const items: SidebarListItem[] = [{ kind: "marker", marker: "pinned-header" }];
-    const pinnedRows = rowsOf(pinnedThreads, "pinned");
+    const routeGroup =
+      routeRowThreadKey === null ? undefined : outlines.get(routeRowThreadKey)?.group.id;
+    const pinnedRows = rowsOf(pinnedThreads, "pinned").map((item): SidebarListItem => {
+      if (pinnedShelfExpanded || item.kind === "marker") return item;
+      const shown =
+        item.kind === "group" ? item.group === routeGroup : item.key === routeRowThreadKey;
+      return shown ? item : { ...item, hidden: true };
+    });
     items.push(...pinnedRows);
     items.push({ kind: "marker", marker: "pinned-divider" });
     const activeRows = rowsOf(activeThreads, "active");
@@ -2655,11 +2681,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         : item.section +
           ":" +
           item.key +
-          (item.kind === "thread" && item.group
-            ? ":" + item.group + (item.hidden ? ":hidden" : "")
-            : item.kind === "group" && item.collapsed
-              ? ":collapsed"
-              : ""),
+          (item.kind === "thread" && item.group ? ":" + item.group : "") +
+          (item.kind === "group" && item.collapsed ? ":collapsed" : "") +
+          (item.hidden ? ":hidden" : ""),
     )
     .join("\n");
   const [sidebarListItemsState, setSidebarListItems] = useState(sidebarListItemsFresh);
@@ -2706,6 +2730,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // Cache on both fields so layout-key changes trigger the effect even when animate is unchanged.
   const listMotionPass = { layoutKey: listMotionLayoutKey, animate: listMotionAnimate };
   const shelfLayoutKey = [
+    pinnedShelfExpanded,
     workingShelfExpanded,
     snoozedShelfExpanded,
     settledShelfExpanded,
@@ -4160,8 +4185,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       const threadKey = scopedThreadKey(
                         scopeThreadRef(thread.environmentId, thread.id),
                       );
-                      const isCard =
-                        section === "active" || section === "pinned" || section === "working";
+                      const isCard = section === "active" || section === "working";
                       const outline = outlines.get(threadKey);
                       const rowVariant = outline
                         ? "outline"
@@ -4171,7 +4195,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             : "folder"
                           : isCard
                             ? "card"
-                            : "slim";
+                            : section === "pinned"
+                              ? "compact"
+                              : "slim";
                       return (
                         <MemoSortableThreadRow
                           key={threadKey}
@@ -4185,7 +4211,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           thread={thread}
                           variant={rowVariant}
                           lastInGroup={
-                            outline?.collapsed === true || outline?.members.at(-1) === thread
+                            outline?.collapsed === true ||
+                            (section === "pinned" && !pinnedShelfExpanded) ||
+                            outline?.members.at(-1) === thread
                           }
                           followsGroupDrag={outline !== undefined && outline === draggedOutline}
                           dragInGroup={
@@ -4200,9 +4228,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           navigationParent={
                             outline?.id ??
                             folderRow ??
-                            (section === "working" || section === "snoozed" || section === "settled"
-                              ? `shelf:${section}`
-                              : undefined)
+                            (section === "active" ? undefined : `shelf:${section}`)
                           }
                           variantAction={
                             section === "snoozed"
@@ -4298,7 +4324,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     for (const item of sidebarListItems) {
                       if (item.kind === "group") {
                         const outline = groupOutlines.get(item.key);
-                        if (!outline) continue;
+                        if (!outline || item.hidden) continue;
                         const pinTargets = groupPinTargets(outline);
                         items.push(
                           <SidebarThreadGroup
@@ -4444,6 +4470,38 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       }
                       switch (item.marker) {
                         case "pinned-header":
+                          if (pinnedThreads.length > 0) {
+                            items.push(
+                              <li
+                                key="pinned-heading"
+                                data-testid="sidebar-pinned-heading"
+                                className="mx-0.5 h-8 list-none"
+                              >
+                                <CollapsibleSectionHeader
+                                  data-sidebar-row="shelf:pinned"
+                                  data-testid="sidebar-pinned-shelf-toggle"
+                                  onClick={togglePinnedShelf}
+                                  expanded={pinnedShelfExpanded}
+                                  accessory={
+                                    <span className="flex shrink-0 items-center gap-2 font-normal tabular-nums">
+                                      {pinnedShelfExpanded ? null : (
+                                        <SidebarHiddenThreadsStatus
+                                          // The open thread keeps its row, which shows its own status.
+                                          threads={pinnedThreads.filter(
+                                            (thread) =>
+                                              threadShellKey(thread) !== routeRowThreadKey,
+                                          )}
+                                        />
+                                      )}
+                                      {pinnedThreads.length}
+                                    </span>
+                                  }
+                                >
+                                  {gt({ context: "sidebar section" })`Pinned`}
+                                </CollapsibleSectionHeader>
+                              </li>,
+                            );
+                          }
                           items.push(
                             <SidebarDragBoundary
                               key="pinned-header"
@@ -4459,6 +4517,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             <SidebarDragBoundary
                               key="pinned-divider"
                               marker="pinned-divider"
+                              divider={pinnedThreads.length > 0}
                               label={gt({ context: "sidebar section" })`Active`}
                               visible={from !== null}
                               isDropTarget={dragTargetSection === "active"}
@@ -4520,8 +4579,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               marker="settled-header"
                               className={cn(
                                 // Space around the divider is padding, not margin: drag math measures row heights.
-                                // The line cancels the list's inset to span the whole sidebar.
-                                "h-12 pt-4 before:pointer-events-none before:absolute before:inset-x-[calc(-1*var(--sidebar-content-inset)-var(--spacing)*0.5)] before:top-2 before:border-t before:border-(--sidebar-edge)",
+                                "h-12 pt-4",
+                                SIDEBAR_DIVIDER_CLASS_NAME,
                                 workingThreads.length + snoozedThreads.length === 0 && "mt-auto",
                               )}
                               label={gt({ context: "sidebar section" })`Settled`}

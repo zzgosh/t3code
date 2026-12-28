@@ -1512,8 +1512,10 @@ describe("sidebar thread card layout", () => {
         </div>
       </SidebarProvider>,
     );
-    const working = screen.getByRole("button", { name: "Working 1" });
-    if (working.element().getAttribute("aria-expanded") !== "true") await userEvent.click(working);
+    for (const name of ["Working 1", "Pinned 1"]) {
+      const shelf = screen.getByRole("button", { name });
+      if (shelf.element().getAttribute("aria-expanded") !== "true") await userEvent.click(shelf);
+    }
     for (const state of states) {
       await expect.element(screen.getByText(thread(state).title).first()).toBeVisible();
     }
@@ -1524,6 +1526,11 @@ describe("sidebar thread card layout", () => {
       const item = screen.container.querySelector<HTMLElement>(
         `[data-thread-item$="thread-${state}"]`,
       )!;
+      // Pinned threads list as one-line rows whatever the card layout is.
+      if (state === "pinned") {
+        expect(Math.round(item.getBoundingClientRect().height / scale), state).toBe(36);
+        continue;
+      }
       const card = item.querySelector<HTMLElement>("[data-testid=sidebar-row-card] > div")!;
       const reserved =
         Number.parseFloat(getComputedStyle(item).containIntrinsicSize.replace("auto ", "")) / scale;

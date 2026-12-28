@@ -10,6 +10,10 @@ import {
 } from "../Sidebar.logic";
 import { SIDEBAR_SORTABLE_DRAG_DISABLED } from "./SidebarThreadRow";
 
+/** A line across the whole sidebar, past the list's inset, 8px below the top of its marker. */
+export const SIDEBAR_DIVIDER_CLASS_NAME =
+  "before:pointer-events-none before:absolute before:inset-x-[calc(-1*var(--sidebar-content-inset)-var(--spacing)*0.5)] before:top-2 before:border-t before:border-(--sidebar-edge)";
+
 function SortableSidebarMarker(props: {
   marker: SidebarListMarker;
   className?: string;
@@ -80,17 +84,29 @@ export function SidebarSectionPlaceholder(props: {
 export function SidebarDragBoundary(props: {
   marker: "pinned-header" | "pinned-divider";
   label: string;
+  /** Whether a drag is showing the label. */
   visible: boolean;
+  /** Draws a divider at rest. Its space stays during a drag, so the label adds the same height. */
+  divider?: boolean;
   isDropTarget: boolean;
 }) {
   return (
     <SortableSidebarMarker
       marker={props.marker}
       data-testid={`sidebar-${props.marker}`}
-      className={cn("pointer-events-none relative mx-0.5 -mb-px", props.visible ? "h-6" : "h-0")}
+      className={cn(
+        "pointer-events-none relative mx-0.5 -mb-px",
+        props.visible ? (props.divider ? "h-10" : "h-6") : props.divider ? "h-4" : "h-0",
+        props.divider && !props.visible && SIDEBAR_DIVIDER_CLASS_NAME,
+      )}
     >
       {props.visible ? (
-        <div className="sidebar-drag-boundary-label absolute inset-x-2 top-1 flex h-4 items-center gap-2">
+        <div
+          className={cn(
+            "sidebar-drag-boundary-label absolute inset-x-2 flex h-4 items-center gap-2",
+            props.divider ? "top-3" : "top-1",
+          )}
+        >
           <span
             className={cn(
               "shrink-0 text-xs font-medium",

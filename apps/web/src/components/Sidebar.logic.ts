@@ -231,7 +231,7 @@ export type SidebarListItem =
       readonly section: SidebarSection;
       /** The thread group this row lists under. */
       readonly group?: string;
-      /** A member of a collapsed group. It keeps its place in the order and draws no row. */
+      /** In a collapsed group or closed Pinned. It keeps its place in the order and draws no row. */
       readonly hidden?: true;
     }
   | {
@@ -241,6 +241,8 @@ export type SidebarListItem =
       readonly section: SidebarSection;
       readonly group: string;
       readonly collapsed?: true;
+      /** In closed Pinned, like a hidden thread. */
+      readonly hidden?: true;
     }
   | { readonly kind: "marker"; readonly marker: SidebarListMarker };
 
