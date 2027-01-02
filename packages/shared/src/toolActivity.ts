@@ -86,8 +86,18 @@ export function claudeSkillInvocation(
   return name === undefined ? undefined : { name, args: asTrimmedString(record?.args) };
 }
 
+function isComputerRepl(toolName: string | null | undefined): boolean {
+  return (
+    toolName === "cua_repl.js" ||
+    toolName === "zz_computer_mini.js" ||
+    toolName === "zz_computer_mbp.js" ||
+    toolName === "mcp__zz_computer_mini__js" ||
+    toolName === "mcp__zz_computer_mbp__js"
+  );
+}
+
 export function isJavaScriptReplTool(toolName: string | null | undefined): boolean {
-  return toolName === "js" || toolName === "cua_repl.js" || toolName === "node_repl.js";
+  return toolName === "js" || isComputerRepl(toolName) || toolName === "node_repl.js";
 }
 
 export const COMPUTER_USE_TOOL_SOURCE = {
@@ -97,7 +107,7 @@ export const COMPUTER_USE_TOOL_SOURCE = {
 } as const;
 
 export function dynamicToolSurface(toolName: string | null | undefined, input: unknown) {
-  if (toolName === "cua_repl.js") return "computer" as const;
+  if (isComputerRepl(toolName)) return "computer" as const;
   const code = asRecord(input)?.code;
   return isJavaScriptReplTool(toolName) &&
     typeof code === "string" &&

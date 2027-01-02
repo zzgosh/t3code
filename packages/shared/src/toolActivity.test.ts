@@ -6,12 +6,26 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   classifyToolActivity,
   commandNotificationLabel,
+  dynamicToolSurface,
+  dynamicToolTitle,
   fileChangeOperation,
   mergeToolActivityData,
   truncatedCommandNotificationPrefix,
 } from "./toolActivity.ts";
 
 describe("toolActivity", () => {
+  it("shows the submitted action for remote Computer Use tools across providers", () => {
+    for (const host of ["mini", "mbp"]) {
+      for (const tool of [`zz_computer_${host}.js`, `mcp__zz_computer_${host}__js`]) {
+        expect(dynamicToolTitle(tool, { title: "打开日志应用" }, "Js")).toBe("打开日志应用");
+        expect(dynamicToolTitle(tool, {}, "Js")).toBe("Computer use");
+        expect(dynamicToolSurface(tool, {})).toBe("computer");
+      }
+    }
+    expect(dynamicToolSurface("some_other_tool.js", {})).toBeUndefined();
+    expect(dynamicToolTitle("zz_computer_mini.js_reset", { title: "Ignored" })).toBeUndefined();
+  });
+
   it("classifies from kind and toolName without sniffing titles", () => {
     expect(classifyToolActivity({ data: { kind: "read" } })).toBe("read");
     expect(classifyToolActivity({ data: { toolName: "Grep" } })).toBe("search");
